@@ -1,6 +1,7 @@
 """Validate portable packed codecs without depending on training-machine paths."""
 from functools import lru_cache
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -21,3 +22,18 @@ def portable_codec_verified(path):
         raise ValueError('NANOKV_PORTABLE_CODEC_SHA256 must be a SHA256 digest')
     p=Path(path).resolve();stat=p.stat()
     return _verified(str(p),stat.st_size,stat.st_mtime_ns,expected)
+
+
+def legacy_release(model, artifacts):
+    """Select the original published checksums only for a matching codec."""
+    codec = Path(artifacts) / 'codec.pt'
+    index = Path(__file__).resolve().parents[1] / 'configs' / 'legacy_weight_hashes.json'
+    legacy = json.loads(index.read_text())[model]
+    if not codec.is_file():
+        return None
+    stat = codec.stat()
+    if stat.st_size != legacy['size']:
+        return None
+    if _verified(str(codec.resolve()), stat.st_size, stat.st_mtime_ns, legacy['codec_sha256']):
+        return legacy
+    return None

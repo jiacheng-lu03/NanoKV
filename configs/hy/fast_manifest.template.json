@@ -43,5 +43,5 @@
     "52": "${ARTIFACTS}/readers/layer_52.pt",
     "53": "${ARTIFACTS}/readers/layer_53.pt"
   },
-  "codec_operator_sha256": "1120495d05bfa0392d55a273525e79dce9c4e69267d554b7c030959844565e28"
+  "codec_operator_sha256": "aef1dd81a68ff5839b50ff04c40299bcf979657f0587fea5ff56896a6fa04496"
 }
