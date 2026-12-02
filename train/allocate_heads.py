@@ -32,11 +32,12 @@ def load_scores(root, model, layers, heads, widths):
             scores.extend([[max(column) ** 2, 0.0] for column in zip(*rows)])
         return scores
 
+    suffix = 'projected_head_errors' if model == 'lingbot' else 'head_errors'
     scores = []
     for layer in range(layers):
         candidates = []
         for width in widths:
-            path = root / f'fit_d{width}' / f'layer_{layer:02d}_head_errors.json'
+            path = root / f'fit_d{width}' / f'layer_{layer:02d}_{suffix}.json'
             candidates.append(errors(json.loads(path.read_text()), heads, path))
         scores.extend(zip(*candidates))
     return scores

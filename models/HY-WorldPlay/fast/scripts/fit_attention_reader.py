@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Train codec-native dictionary + residual low-dimensional Attention.
 
-This is the first training gate that follows the formal codec decomposition
-exactly::
+The reader uses the frozen codec decomposition::
 
     x_j = (semantic_center[id_j] + pca_mean) + decoder @ z_j
 
@@ -10,9 +9,7 @@ The 128-D C64/mean anchor is preserved exactly.  Only the decoder residual is
 read from the existing rank-256 or rank-512 INT4 latent into a smaller
 Attention space.
 Current-chunk and text K/V remain native 128-D and all three segments share a
-single softmax.  The prototype deliberately materializes assigned anchors to
-validate quality; ``audit_c64_anchor_factorization.py`` proves that the same
-anchor terms can be evaluated by low-cardinality tables in a fused kernel.
+single softmax.
 
 Main 3D-RoPE K keeps complete native frequency pairs.  PRoPE uses maps of the
 form ``A x I4`` so that dimensionality reduction commutes with every tiled
@@ -662,6 +659,46 @@ def _paths(root: Path, layer: int, prefix: str) -> list[Path]:
     return sorted(root.glob(f"{prefix}_*_layer{layer:02d}_mixed.pt"))
 
 
+def sample_splits(args):
+    all_train_paths = _paths(args.data_root, args.layer, "train")
+    development_root = args.heldout_root or args.data_root
+    heldout_paths = _paths(development_root, args.layer, args.heldout_prefix)
+    for paths, expected, split in ((all_train_paths, args.expected_train, "train"),
+                                    (heldout_paths, args.expected_heldout, "held-out")):
+        if not paths:
+            raise ValueError(f"Layer {args.layer}: no {split} samples")
+        if expected is not None and len(paths) != expected:
+            raise ValueError(f"Layer {args.layer}: found {len(paths)} {split} samples, expected {expected}")
+    if args.split_mode == "chunk_holdout":
+        train_paths = [
+            path for path in all_train_paths
+            if any(f"_chunk{chunk:02d}_" in path.name for chunk in args.train_chunks)
+        ]
+        validation_paths = [
+            path for path in all_train_paths
+            if any(f"_chunk{chunk:02d}_" in path.name for chunk in args.validation_chunks)
+        ]
+    else:
+        train_paths = all_train_paths
+        validation_paths = _paths(development_root, args.layer, args.validation_prefix)
+    fit_files = {path.resolve() for path in train_paths}
+    validation_files = {path.resolve() for path in validation_paths}
+    heldout_files = {path.resolve() for path in heldout_paths}
+    if fit_files & validation_files or heldout_files & (fit_files | validation_files):
+        raise ValueError("Training, validation and held-out file lists must be disjoint")
+    if not train_paths or not validation_paths:
+        raise RuntimeError(
+            f"empty train/validation split: {len(train_paths)}+{len(validation_paths)}"
+        )
+    if args.max_train:
+        train_paths = train_paths[:args.max_train]
+    if args.max_validation:
+        validation_paths = validation_paths[:args.max_validation]
+    if args.max_heldout:
+        heldout_paths = heldout_paths[:args.max_heldout]
+    return train_paths, validation_paths, heldout_paths
+
+
 def _serializable_args(args) -> dict:
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
 
@@ -673,7 +710,7 @@ def main():
     ap.add_argument(
         "--heldout-root",
         type=Path,
-        help="optional separate root containing test samples for case-holdout training",
+        help="optional separate directory for held-out development samples",
     )
     ap.add_argument("--operator", type=Path, required=True)
     ap.add_argument("--world-model", type=Path, required=True)
@@ -715,10 +752,12 @@ def main():
             "dynamic C64 V centers into the trainable low value space"
         ),
     )
-    ap.add_argument("--expected-train", type=int, default=36)
-    ap.add_argument("--expected-heldout", type=int, default=12)
-    ap.add_argument("--heldout-prefix", default="test",
-                    help="Filename prefix for held-out development samples in chunk_holdout mode")
+    ap.add_argument("--expected-train", type=int)
+    ap.add_argument("--expected-heldout", type=int)
+    ap.add_argument("--heldout-prefix", default="dev",
+                    help="Filename prefix for held-out development samples")
+    ap.add_argument("--validation-prefix", default="val",
+                    help="Filename prefix for validation trajectories in case_holdout mode")
     ap.add_argument(
         "--split-mode", choices=("chunk_holdout", "case_holdout"), default="chunk_holdout"
     )
@@ -754,38 +793,7 @@ def main():
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device(args.device)
 
-    all_train_paths = _paths(args.data_root, args.layer, "train")
-    heldout_paths = _paths(args.heldout_root or args.data_root, args.layer, args.heldout_prefix)
-    if len(all_train_paths) != args.expected_train or len(heldout_paths) != args.expected_heldout:
-        raise RuntimeError(
-            f"L{args.layer}: expected {args.expected_train}+{args.expected_heldout}, "
-            f"got {len(all_train_paths)}+{len(heldout_paths)}"
-        )
-    if args.split_mode == "chunk_holdout":
-        train_paths = [
-            path for path in all_train_paths
-            if any(f"_chunk{chunk:02d}_" in path.name for chunk in args.train_chunks)
-        ]
-        validation_paths = [
-            path for path in all_train_paths
-            if any(f"_chunk{chunk:02d}_" in path.name for chunk in args.validation_chunks)
-        ]
-        if set(train_paths) & set(validation_paths):
-            raise RuntimeError("training and validation chunk sets overlap")
-    else:
-        train_paths = all_train_paths
-        validation_paths = [path for path in heldout_paths if path.name.startswith("test_015_")]
-        heldout_paths = [path for path in heldout_paths if path.name.startswith("test_016_")]
-    if not train_paths or not validation_paths:
-        raise RuntimeError(
-            f"empty train/validation split: {len(train_paths)}+{len(validation_paths)}"
-        )
-    if args.max_train:
-        train_paths = train_paths[:args.max_train]
-    if args.max_validation:
-        validation_paths = validation_paths[:args.max_validation]
-    if args.max_heldout:
-        heldout_paths = heldout_paths[:args.max_heldout]
+    train_paths, validation_paths, heldout_paths = sample_splits(args)
 
     kop = load_operator(args.operator, args.layer, "k", device)
     vop = load_operator(args.operator, args.layer, "v", device)

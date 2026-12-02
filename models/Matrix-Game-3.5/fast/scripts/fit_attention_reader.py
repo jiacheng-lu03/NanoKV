@@ -67,7 +67,7 @@ def loss(g,s):
     return rel.mean()+.1*kl+.02*lse,rel.sqrt().detach().cpu().tolist()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--samples',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--dim',type=int,default=96);p.add_argument('--steps',type=int,default=400);p.add_argument('--layers',default='0,15,29');p.add_argument('--history-only',action='store_true');p.add_argument('--exact-k',action='store_true');p.add_argument('--exact-v',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--samples',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--dim',type=int,default=96);p.add_argument('--steps',type=int,default=800);p.add_argument('--layers',default='0,15,29');p.add_argument('--history-only',action='store_true');p.add_argument('--exact-k',action='store_true');p.add_argument('--exact-v',action='store_true');a=p.parse_args()
     assert not (a.exact_k and a.exact_v)
     torch.set_num_threads(8);torch.manual_seed(20260912);a.out.mkdir(parents=True,exist_ok=True)
     op=torch.load(OP,map_location='cpu',weights_only=True)

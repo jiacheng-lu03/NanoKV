@@ -739,7 +739,7 @@ def _dump_rollout_block_sketch(layer_idx: int, img: torch.Tensor) -> None:
     channel_idx = _fixed_indices(img.shape[2], channel_count, seed + layer_idx * 2003 + 17, img.device)
     sketch = img.detach()[:, token_idx][:, :, channel_idx].to("cpu", dtype=torch.float16).contiguous()
 
-    out_dir = Path(os.environ.get("HY_ROLLOUT_DRIFT_DUMP_DIR", "kv_ae_outputs/ae16x_v2/rollout_drift"))
+    out_dir = Path(os.environ.get("HY_ROLLOUT_DRIFT_DUMP_DIR", "outputs/diagnostics/rollout_drift"))
     run_name = os.environ.get("HY_ROLLOUT_DRIFT_RUN_NAME", "run")
     path = out_dir / run_name / f"chunk{chunk:02d}_step{step:02d}_layer{int(layer_idx):02d}_block.pt"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -854,7 +854,7 @@ def _dump_k_replay_state(
     if chunks and not _layer_selected(chunk, chunks):
         return
 
-    out_dir = Path(os.environ.get("HY_K_REPLAY_DUMP_DIR", "kv_ae_outputs/ae16x_v2/k_replay_dumps"))
+    out_dir = Path(os.environ.get("HY_K_REPLAY_DUMP_DIR", "outputs/diagnostics/key_replay"))
     run_name = os.environ.get("HY_K_REPLAY_DUMP_RUN_NAME", "run")
     path = out_dir / run_name / f"chunk{chunk:02d}_step{step:02d}_layer{int(layer_idx):02d}.pt"
     if path.exists() and not _env_enabled("HY_K_REPLAY_DUMP_FORCE"):

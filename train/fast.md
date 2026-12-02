@@ -9,8 +9,11 @@ The commands below use the `$WORK/nanokv-local.json` profile created at the end
 of codec training. If starting from released weights, first create that profile
 with `python -m nanokv.prepare_profile`.
 
-Use development images for fitting and selecting readers; reserve evaluation
-images for final comparison. Capture creates attention samples and can consume
+For a new Fast fit, split the 24 images in the `train` list of the
+[standard NanoKV sample manifest](nanokv_samples.json) into reader-fitting and
+configuration-development subsets. Keep all trajectories from each image in
+one subset. Evaluate the selected configuration on the same 100 test images
+and action trajectories as standard NanoKV. Capture creates attention samples and can consume
 substantial disk space. Keep each trajectory in its own directory where noted.
 
 By default the commands fit readers for the published head dimensions. To
@@ -70,18 +73,15 @@ while read -r layer width; do
     --world-model "$ACTION" --output-dir "$WORK/fit_d$width" \
     --layer "$layer" --key-dim "$width" --value-dim "$width" \
     --main-k-mode learned_rope --k-anchor-mode low --v-anchor-mode low \
-    --split-mode chunk_holdout --heldout-prefix dev \
-    --expected-train 36 --expected-heldout 12 "${score_args[@]}"
+    --heldout-prefix dev "${score_args[@]}"
   mkdir -p "$WORK/experts/layer_$tag"
   cp "$WORK/fit_d$width/layer_${tag}_k${width}_v${width}.pt" \
     "$WORK/experts/layer_$tag/d$width.pt"
 done < "$WORK/reader_jobs.txt"
 ```
 
-The example count gates correspond to 12 training trajectories and four
-held-out development trajectories, each captured at three chunks. Change the
-gates to your actual counts. Chunks 2/4 provide fitting samples; chunk 6 provides
-within-trajectory validation. The separate `dev_*` images are also evaluated.
+Chunks 2 and 4 provide fitting samples. Chunk 6 provides within-trajectory
+validation. Separate `dev_*` captures provide held-out development samples.
 Full-dimensional fallback layers do not require reader files.
 
 ## LingBot-World 2.0
@@ -115,12 +115,14 @@ The uncalibrated flag here permits the analytic initialization for collection.
 ### Fit and gather experts
 
 ```bash
+score_args=()
+if [[ ${ALLOCATE:-0} == 1 ]]; then score_args=(--projection-dir "$BASE/transformers"); fi
 for width in 32 64 96 128; do
   python train/run.py lingbot fit_fast -- \
     --initial-root "$WORK/initial" --operator "$ARTIFACTS/codec.pt" \
     --samples "$WORK/reader_samples" --output "$WORK/fit_d$width" \
     --width "$width" --center-output --analytic-only --require-train-split \
-    --gain-cap 2
+    --gain-cap 2 "${score_args[@]}"
   for layer in $(seq 0 39); do
     tag=$(printf '%02d' "$layer")
     mkdir -p "$WORK/experts/layer_$tag"
@@ -162,7 +164,7 @@ captured files per layer and holds out the final captured call of each case.
 python train/run.py mg init_fast -- \
   --operator "$ARTIFACTS/codec.pt" --output "$WORK/experts"
 NANOKV_CODEC="$ARTIFACTS/codec.pt" python train/run.py mg fit_fast -- \
-  --samples "$WORK/reader_samples" --out "$WORK/fit_d64" --dim 64 --history-only \
+  --samples "$WORK/reader_samples" --out "$WORK/fit_d64" --dim 64 --steps 800 --history-only \
   --layers "$(seq -s, 0 29)"
 for layer in $(seq 0 29); do
   tag=$(printf '%02d' "$layer")
@@ -177,7 +179,8 @@ allocation uses only widths 64 and 128.
 
 Set `MODEL` to `hy`, `lingbot`, or `mg`. The allocator starts each head at the
 smallest fitted width and adds channels where they reduce attention-output
-error the most per channel. For example, to allow an average of 80 channels:
+error the most per channel. LingBot scores each head after Value mean compensation,
+weighting its error by that head’s frozen attention output projection. For example, to allow an average of 80 channels:
 
 ```bash
 python train/allocate_heads.py --model "$MODEL" --fit-root "$WORK" \

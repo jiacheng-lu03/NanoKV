@@ -149,7 +149,15 @@ def assess(state,cases):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--initial-root',type=Path,required=True);p.add_argument('--operator',type=Path,required=True);p.add_argument('--samples',nargs='+',required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--layers',default=','.join(map(str,range(40))));p.add_argument('--width',type=int,default=64);p.add_argument('--rrr',action='store_true');p.add_argument('--center-output',action='store_true');p.add_argument('--sink-frames',type=int,default=0);p.add_argument('--balance-images',action='store_true');p.add_argument('--analytic-only',action='store_true');p.add_argument('--require-train-split',action='store_true');p.add_argument('--gain-cap',type=float)
+    p.add_argument('--projection-dir', type=Path,
+                   help='Frozen transformer safetensors directory for head allocation scores')
+    p.add_argument('--initial-readers', type=Path,
+                   help='Optional directory of initial layer_XX.pt readers')
     a=p.parse_args()
+    if a.projection_dir and not a.center_output:
+        p.error('--projection-dir requires --center-output for Value mean compensation')
+    if a.initial_readers and (a.analytic_only or a.require_train_split):
+        p.error('Explicit reader initialization is incompatible with analytic-only fitting')
     if a.gain_cap is not None:assert a.gain_cap>0
     source=a.initial_root
     operator=torch.load(a.operator,map_location='cpu',weights_only=True)
@@ -160,7 +168,6 @@ def main():
         paths=[f for root in a.samples for f in sorted(Path(root).glob(f'**/layer_{layer:02d}.pt'))]
         if a.require_train_split:
             import re
-            assert a.analytic_only, 'train-only fitting requires data-free initialization'
             assert paths and all(re.search(r'/train_\d+_',str(f)) and not re.search(r'/(test|dev)_\d+',str(f)) for f in paths), 'non-training sample detected'
         cases=[torch.load(f,map_location='cpu',weights_only=True) for f in paths]
         if a.sink_frames:
@@ -173,24 +180,27 @@ def main():
             for i,c in zip(ids,cases):c['_fit_weight']=1/counts[i]
         train=[c for c in cases if int(c['chunk'])!=8];valid=[c for c in cases if int(c['chunk'])==8]
         if not train or not valid: raise RuntimeError(f'Missing train/held-out cases for {layer}')
-        old_path=source/f'trained_d{a.width}_multiaction_lse/layer_{layer:02d}.pt'
-        if a.analytic_only or not old_path.exists():
-            old_path=source/f'analytic_d{a.width}/readers/rank_00/layer_{layer:02d}.pt'
+        initial_readers = a.initial_readers or source/f'analytic_d{a.width}/readers/rank_00'
+        old_path = initial_readers/f'layer_{layer:02d}.pt'
         old=torch.load(old_path,map_location='cpu',weights_only=True)
         new=fit(train,a.width,old,operator,layer,a.rrr,a.center_output,a.gain_cap)
         row=dict(layer=layer,train_samples=len(train),valid_samples=len(valid),old=assess(old,valid),pair_fisher=assess(new,valid))
         if a.center_output:
-            from reader_calibration import risks
-            scores = risks(new['groups'][0], valid, mean_residual=True)
-            row['with_mean_residual_head_mse'] = sum(scores) / len(scores)
-            (a.output / f'layer_{layer:02d}_head_errors.json').write_text(json.dumps(scores) + '\n')
+            from reader_calibration import projection_gram, risks
+            gram = projection_gram(a.projection_dir, layer, 40, 128, 'cuda') if a.projection_dir else None
+            scores = risks(new['groups'][0], valid, gram=gram, mean_residual=True)
+            metric = 'projected_head_mse' if a.projection_dir else 'with_mean_residual_head_mse'
+            row[metric] = sum(scores) / len(scores)
+            if a.projection_dir:
+                (a.output / f'layer_{layer:02d}_projected_head_errors.json').write_text(
+                    json.dumps(scores) + '\n')
         folder=a.output/'readers/rank_00';folder.mkdir(parents=True,exist_ok=True)
         target=folder/f'layer_{layer:02d}.pt';torch.save(new,target)
         manifest['layers'][f'0:{layer}']=dict(path=str(target.relative_to(a.output)),sha256=hashlib.sha256(target.read_bytes()).hexdigest(),calibrated=True,widths=[a.width])
         report.append(row);print(json.dumps(row),flush=True)
         (a.output/'local_report.json').write_text(json.dumps(report,indent=2))
     manifest['train_split_only']=a.require_train_split
-    manifest['analytic_initialization_only']=a.analytic_only
+    manifest['analytic_initialization_only']=a.initial_readers is None
     manifest['policy']['sink_native_frames']=a.sink_frames
     if a.gain_cap is not None:manifest['query_gain_bound']=[0,a.gain_cap];manifest['gain_bound_fitted_not_postclipped']=True
     (a.output/'manifest.json').write_text(json.dumps(manifest,indent=2))

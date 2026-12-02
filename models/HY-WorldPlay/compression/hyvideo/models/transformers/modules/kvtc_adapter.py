@@ -62,7 +62,7 @@ def dump_calibration_sample(layer_idx: int, kind: str, tensor: torch.Tensor) -> 
     sample = tensor[:, :, token_ids, :].detach().float().cpu()
     scale = sample.abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / 127.0
     codes = (sample / scale).round().clamp(-127, 127).to(torch.int8)
-    root = Path(os.environ.get("HY_KVTC_CALIB_DUMP_DIR", "kv_ae_outputs/ae16x_v2/kvtc_calibration"))
+    root = Path(os.environ.get("HY_KVTC_CALIB_DUMP_DIR", "outputs/diagnostics/kvtc_calibration"))
     case = os.environ.get("HY_KV_MULTIPOS_CASE_ID", "unknown")
     path = root / case / f"position_{chunk:02d}" / f"layer{layer_idx:02d}_target-{kind}-sample.pt"
     path.parent.mkdir(parents=True, exist_ok=True)

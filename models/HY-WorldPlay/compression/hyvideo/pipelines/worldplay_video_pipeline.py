@@ -1130,7 +1130,7 @@ def _dump_rollout_latent_tensor(kind: str, tensor: torch.Tensor, chunk: int, ste
     max_chunk = int(os.environ.get("HY_ROLLOUT_DRIFT_MAX_CHUNK", "-1"))
     if max_chunk >= 0 and int(chunk) > max_chunk:
         return
-    out_dir = Path(os.environ.get("HY_ROLLOUT_DRIFT_DUMP_DIR", "kv_ae_outputs/ae16x_v2/rollout_drift"))
+    out_dir = Path(os.environ.get("HY_ROLLOUT_DRIFT_DUMP_DIR", "outputs/diagnostics/rollout_drift"))
     run_name = os.environ.get("HY_ROLLOUT_DRIFT_RUN_NAME", "run")
     path = out_dir / run_name / f"chunk{int(chunk):02d}_step{int(step):02d}_{kind}.pt"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -3089,7 +3089,7 @@ class HunyuanVideo_1_5_Pipeline(DiffusionPipeline):
                 out_root = Path(
                     os.environ.get(
                         "HY_FUNCTIONAL_BLOCK_FT_OUT_ROOT",
-                        "kv_ae_outputs/ae16x_v2/k_t0_gate1",
+                        "outputs/diagnostics/key_endpoint",
                     )
                 )
                 out_root.mkdir(parents=True, exist_ok=True)
@@ -4449,7 +4449,7 @@ class HunyuanVideo_1_5_Pipeline(DiffusionPipeline):
         ):
             out_root = os.environ.get(
                 "HY_FUNCTIONAL_BLOCK_FT_OUT_ROOT",
-                "kv_ae_outputs/ae16x_v2/k_spatial4x_block_functional_ft",
+                "outputs/diagnostics/key_block_alignment",
             )
             if _dirty_history_any_adapter_enabled():
                 saved = {"adapter": _save_dirty_history_output_adapter(self.transformer, out_root)}

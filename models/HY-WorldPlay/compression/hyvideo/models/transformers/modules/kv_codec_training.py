@@ -1790,7 +1790,7 @@ def _layerwise_reconstruct_v(tensor: torch.Tensor, layer_idx: int, thw) -> Optio
     if not ckpt_dir:
         ckpt_dir = os.environ.get(
             "HY_LAYERWISE_RAW_V_AE_CKPT_DIR",
-            "kv_ae_outputs/ae16x_v2/layerwise_raw_v_12000",
+            "checkpoints/layerwise_value",
         )
     variant = os.environ.get("HY_KV_CORRUPTION_DCAE_MODEL_VARIANT", "dcae_d128_8x")
     ckpt_base = Path(ckpt_dir) / f"layer_{int(layer_idx):02d}" / "checkpoints"
@@ -2362,7 +2362,7 @@ def dump_multipos_pre_v(layer_idx: int, tensor_name: str, tensor: torch.Tensor, 
     if storage_format not in {"bf16", "int8"}:
         raise RuntimeError(f"unsupported HY_KV_MULTIPOS_STORAGE_FORMAT={storage_format}")
 
-    out_dir = Path(os.environ.get("HY_KV_MULTIPOS_DUMP_DIR", "kv_ae_outputs/ae16x_v2/dataset/demo_multipos_5chunk_27layer_pre_v_bf16"))
+    out_dir = Path(os.environ.get("HY_KV_MULTIPOS_DUMP_DIR", "outputs/diagnostics/multiposition_samples"))
     split = os.environ.get("HY_KV_MULTIPOS_SPLIT", "unknown")
     case_id = os.environ.get("HY_KV_MULTIPOS_CASE_ID", "case_unknown")
     position_dir = out_dir / split / case_id / f"position_{chunk_id:02d}" / "kv"
@@ -2461,7 +2461,7 @@ def dump_qk_subset_pre_position(
     out_dir = Path(
         os.environ.get(
             "HY_KV_QK_SUBSET_DUMP_DIR",
-            "kv_ae_outputs/ae16x_v2/dataset_qk_subset_attn_l13_l45_bf16",
+            "outputs/diagnostics/query_key_samples",
         )
     )
     split = os.environ.get("HY_KV_QK_SUBSET_SPLIT", "unknown")
@@ -2604,7 +2604,7 @@ def dump_attention_sample(
     if _ATTN_DUMP_COUNT >= max_cases:
         return
 
-    out_dir = Path(os.environ.get("HY_KV_AE3D_ATTN_DUMP_DIR", "kv_ae_outputs/ae16x_v2/attention_samples"))
+    out_dir = Path(os.environ.get("HY_KV_AE3D_ATTN_DUMP_DIR", "outputs/diagnostics/attention_samples"))
     out_dir.mkdir(parents=True, exist_ok=True)
     q_count = int(os.environ.get("HY_KV_AE3D_ATTN_DUMP_Q_TOKENS", "256"))
     k_count = int(os.environ.get("HY_KV_AE3D_ATTN_DUMP_K_TOKENS", "1024"))
@@ -5193,7 +5193,7 @@ def maybe_decompress(obj: Any, dtype: torch.dtype, device) -> Any:
                 "ckpt_dir",
                 os.environ.get(
                     "HY_LAYERWISE_RAW_V_AE_CKPT_DIR",
-                    "kv_ae_outputs/ae16x_v2/layerwise_raw_v_12000",
+                    "checkpoints/layerwise_value",
                 ),
             )
             model_key = (
@@ -5371,7 +5371,7 @@ def write_summary() -> None:
         corr_path = Path(
             os.environ.get(
                 "HY_KV_CORRUPTION_SUMMARY",
-                "kv_ae_outputs/ae16x_v2/phase4kv_calib/corruption_summary.json",
+                "outputs/diagnostics/cache_corruption/summary.json",
             )
         )
         corr_path.parent.mkdir(parents=True, exist_ok=True)
