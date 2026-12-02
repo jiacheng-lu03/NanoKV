@@ -13,6 +13,7 @@ export ACTION=/absolute/path/to/action_model/model.safetensors
 mkdir -p "$WORK"
 ```
 
+For the paper experiments, use the [standard NanoKV image indices and prompts](README.md#collection-and-training).
 Create `$WORK/cases.json` with image-disjoint `train` and `val` lists.
 Each list contains objects of this form:
 

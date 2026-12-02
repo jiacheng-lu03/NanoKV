@@ -9,6 +9,11 @@ are separate stages. Start with the guide for your backbone:
 | LingBot-World 2.0 | [Complete guide](lingbot.md) | [LingBot readers](fast.md#lingbot-world-20) |
 | Matrix-Game 3.5 | [Complete guide](mg.md) | [MG readers](fast.md#matrix-game-35) |
 
+The [standard NanoKV sample list](nanokv_samples.json) gives the prompts for
+24 fitting, 2 development, and 100 test images. Each `vbench_row` is a
+**1-based row number** in the [VBench-I2V metadata](https://github.com/Vchitect/VBench/blob/fd18b3d055cb0fc6f066ca90fe2c3c8cbb698490/vbench2_beta_i2v/vbench2_i2v_full_info.json).
+Use that row's `image_name` to find the image in `data/crop/16-9/`.
+
 ## Before starting
 
 1. Complete [environment setup](../docs/SETUP.md) and obtain the original model.
