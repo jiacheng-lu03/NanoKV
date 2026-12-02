@@ -4711,6 +4711,7 @@ class HunyuanVideo_1_5_Pipeline(DiffusionPipeline):
         model_type: str = "ar",
         user_height: Optional[int] = None,
         user_width: Optional[int] = None,
+        codec_summary_dir: str = "outputs",
         **kwargs,
     ):
         r"""
@@ -5186,7 +5187,7 @@ class HunyuanVideo_1_5_Pipeline(DiffusionPipeline):
                 print(f" AR Peak Reserved          : {peak_reserved:>8.2f} GB")
             print("=" * 60 + "\n")
             write_kv_ae3d_summary()
-            write_kv_codec_summary()
+            write_kv_codec_summary(codec_summary_dir)
             write_qvg_summary()
             write_jensen_summary()
             write_turboquant_summary()

@@ -782,6 +782,7 @@ def generate_video(args):
         model_type=args.model_type,
         user_height=args.height,
         user_width=args.width,
+        codec_summary_dir=args.output_path,
         transformer_resident_ar_rollout=args.transformer_resident_ar_rollout,
         **extra_kwargs,
     )
@@ -1000,8 +1001,8 @@ def main():
     parser.add_argument(
         "--output_path",
         type=str,
-        default=None,
-        help="Output file path for generated video (if not provided, saves to ./outputs/output.mp4)",
+        default="outputs",
+        help="Directory for the generated video and codec summary (default: ./outputs)",
     )
     parser.add_argument(
         "--enable_torch_compile",

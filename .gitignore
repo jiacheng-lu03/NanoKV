@@ -10,6 +10,7 @@ checkpoints/
 artifacts/
 /data/
 outputs/
+codec_summary.json
 logs/
 *.pt
 *.pth

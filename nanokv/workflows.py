@@ -21,7 +21,7 @@ TRAIN = {
   'export_key': ('compression', 'scripts/export_key_basis.py'),
   'export_value': ('compression', 'scripts/export_value_codec.py'),
   'pack_codec': ('compression', 'scripts/pack_codec.py'),
-  'fit_fast': ('fast', 'scripts/train_attention_reader.py'),
+  'fit_fast': ('fast', 'scripts/fit_attention_reader.py'),
   'collect_fast': ('fast', 'hyvideo/generate.py'),
  },
  'lingbot': {
@@ -41,7 +41,7 @@ TRAIN = {
   'fit_value': ('compression', 'scripts/train_value_codec.py'),
   'pack_codec': ('compression', 'scripts/pack_codec.py'),
   'init_fast': ('fast', 'scripts/initialize_attention_readers.py'),
-  'fit_fast': ('fast', 'scripts/train_attention_reader.py'),
+  'fit_fast': ('fast', 'scripts/fit_attention_reader.py'),
   'collect_fast': ('fast', 'infer_distilled.py'),
  },
 }

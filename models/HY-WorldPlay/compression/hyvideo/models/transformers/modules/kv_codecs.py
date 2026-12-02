@@ -1743,7 +1743,7 @@ def _finalize_cuda_timings() -> None:
         events.clear()
 
 
-def write_summary() -> None:
+def write_summary(output_dir: str = "outputs") -> None:
     if not (enabled() or _env_flag("HY_KV_CODEC_PROFILE", "0")):
         return
     _finalize_cuda_timings()
@@ -1787,7 +1787,7 @@ def write_summary() -> None:
     path = Path(
         os.environ.get(
             "HY_KV_CODEC_SUMMARY",
-            "kv_ae_outputs/ae16x_v2/online_kv_codec_summary.json",
+            Path(output_dir) / "codec_summary.json",
         )
     )
     path.parent.mkdir(parents=True, exist_ok=True)
