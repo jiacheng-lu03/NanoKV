@@ -13,6 +13,11 @@ Use development images for fitting and selecting readers; reserve evaluation
 images for final comparison. Capture creates attention samples and can consume
 substantial disk space. Keep each trajectory in its own directory where noted.
 
+By default the commands fit readers for the published head dimensions. To
+derive an initial allocation from your own calibration data, set
+`export ALLOCATE=1` before running the fitting commands below. Use the same calibration inputs across widths.
+See [Select initial head widths](#select-initial-head-widths) before assembly.
+
 ## HY-WorldPlay
 
 ### Capture attention samples
@@ -44,13 +49,20 @@ The allocation determines which experts are needed. Generate its job list:
 ```bash
 python - <<'PY' > "$WORK/reader_jobs.txt"
 import json
-allocation = json.load(open("configs/hy/head_dimensions.json"))
+import os
+if os.environ.get("ALLOCATE") == "1":
+    allocation = {layer: [32, 64, 96] for layer in range(54)}
+else:
+    with open("configs/hy/head_dimensions.json") as stream:
+        allocation = json.load(stream)
 for layer, widths in sorted(allocation.items(), key=lambda item: int(item[0])):
     if set(widths) != {128}:
         for width in sorted(set(widths)):
             print(int(layer), width)
 PY
 
+score_args=()
+if [[ ${ALLOCATE:-0} == 1 ]]; then score_args=(--score-heads); fi
 while read -r layer width; do
   tag=$(printf '%02d' "$layer")
   python train/run.py hy fit_fast -- \
@@ -59,7 +71,7 @@ while read -r layer width; do
     --layer "$layer" --key-dim "$width" --value-dim "$width" \
     --main-k-mode learned_rope --k-anchor-mode low --v-anchor-mode low \
     --split-mode chunk_holdout --heldout-prefix dev \
-    --expected-train 36 --expected-heldout 12
+    --expected-train 36 --expected-heldout 12 "${score_args[@]}"
   mkdir -p "$WORK/experts/layer_$tag"
   cp "$WORK/fit_d$width/layer_${tag}_k${width}_v${width}.pt" \
     "$WORK/experts/layer_$tag/d$width.pt"
@@ -161,6 +173,20 @@ done
 Initialization creates `d128.pt` in each expert directory. The fixed MG
 allocation uses only widths 64 and 128.
 
+## Select initial head widths
+
+Set `MODEL` to `hy`, `lingbot`, or `mg`. The allocator starts each head at the
+smallest fitted width and adds channels where they reduce attention-output
+error the most per channel. For example, to allow an average of 80 channels:
+
+```bash
+python train/allocate_heads.py --model "$MODEL" --fit-root "$WORK" \
+  --mean-width 80 --output "$WORK/head_dimensions.json"
+```
+
+Use the resulting file for assembly below. You can refine it after checking
+generated videos on your own development inputs.
+
 ## Export a runnable Fast profile
 
 After completing the appropriate model section, set `MODEL` to `hy`,
@@ -168,15 +194,19 @@ After completing the appropriate model section, set `MODEL` to `hy`,
 
 ```bash
 MODEL=hy
+allocation_args=()
+if [[ ${ALLOCATE:-0} == 1 ]]; then
+  allocation_args=(--allocation "$WORK/head_dimensions.json")
+fi
 python train/assemble_readers.py --model "$MODEL" \
   --experts "$WORK/experts" --operator "$ARTIFACTS/codec.pt" \
-  --output "$WORK/assembled_readers"
+  --output "$WORK/assembled_readers" "${allocation_args[@]}"
 python -m nanokv.prepare_profile --model "$MODEL" --variant fast \
   --artifacts "$ARTIFACTS" --manifest "$WORK/assembled_readers/manifest.json" \
   --output "$WORK/fast-local.json"
 ```
 
-The assembler writes readers and a manifest with the fixed allocation, routing
+The assembler writes readers and a manifest with the selected allocation, routing
 policy, and checksums. It refuses missing experts or an existing output directory.
 The profile binder checks that the manifest belongs to the specified codec.
 

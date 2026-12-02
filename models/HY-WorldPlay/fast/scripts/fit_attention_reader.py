@@ -606,10 +606,15 @@ def _topk_recall(student: torch.Tensor, teacher: torch.Tensor, k: int = 32) -> f
 
 
 @torch.no_grad()
-def evaluate(model: DictionaryResidualAttention, cases: list[dict], weights: dict):
+def evaluate(model: DictionaryResidualAttention, cases: list[dict], weights: dict, head_errors=None):
     rows = []
     for case in cases:
         main, prope = model(case)
+        if head_errors is not None:
+            delta = main[0] - case["teacher_main_selected"]
+            pose_delta = (prope[0] - case["teacher_prope_selected"]).unflatten(-1, (HEADS, HEAD_DIM))
+            head_errors.append(delta.float().square().mean((0, 2, 3))
+                               + pose_delta.float().square().mean((0, 1, 3)))
         block = replay_block(
             case["raw"]["layer_input"], case["raw"]["vec"], main[0], prope[0], weights
         )
@@ -722,6 +727,7 @@ def main():
     ap.add_argument("--max-train", type=int, default=0)
     ap.add_argument("--max-validation", type=int, default=0)
     ap.add_argument("--max-heldout", type=int, default=0)
+    ap.add_argument("--score-heads", action="store_true", help="Export calibration errors for width allocation")
     ap.add_argument("--steps", type=int, default=2400)
     ap.add_argument("--eval-every", type=int, default=400)
     ap.add_argument("--lr", type=float, default=2e-4)
@@ -893,9 +899,13 @@ def main():
     # last optimizer step; short sampled fits can otherwise silently overfit.
     model.load_state_dict(best_state)
     train_rows, train_final = evaluate(model, train, weights)
-    validation_rows, validation_final = evaluate(model, validation, weights)
+    head_errors = [] if args.score_heads else None
+    validation_rows, validation_final = evaluate(model, validation, weights, head_errors)
     final_rows, final = evaluate(model, heldout, weights)
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    if args.score_heads:
+        score_path = args.output_dir / f"layer_{args.layer:02d}_head_errors.json"
+        score_path.write_text(json.dumps(torch.stack(head_errors).mean(0).tolist()) + "\n")
     checkpoint = args.output_dir / (
         f"layer_{args.layer:02d}_k{args.key_dim}_v{args.value_dim}.pt"
     )

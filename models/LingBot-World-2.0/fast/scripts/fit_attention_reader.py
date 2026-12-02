@@ -148,7 +148,8 @@ def assess(state,cases):
     return dict(zip(['logit_rel_mse','lse_rel_mse','output_rel_mse','value_rel_mse'],(accum/len(cases)).tolist()))
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--initial-root',type=Path,required=True);p.add_argument('--operator',type=Path,required=True);p.add_argument('--samples',nargs='+',required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--layers',default=','.join(map(str,range(40))));p.add_argument('--width',type=int,default=64);p.add_argument('--rrr',action='store_true');p.add_argument('--center-output',action='store_true');p.add_argument('--sink-frames',type=int,default=0);p.add_argument('--balance-images',action='store_true');p.add_argument('--analytic-only',action='store_true');p.add_argument('--require-train-split',action='store_true');p.add_argument('--gain-cap',type=float);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--initial-root',type=Path,required=True);p.add_argument('--operator',type=Path,required=True);p.add_argument('--samples',nargs='+',required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--layers',default=','.join(map(str,range(40))));p.add_argument('--width',type=int,default=64);p.add_argument('--rrr',action='store_true');p.add_argument('--center-output',action='store_true');p.add_argument('--sink-frames',type=int,default=0);p.add_argument('--balance-images',action='store_true');p.add_argument('--analytic-only',action='store_true');p.add_argument('--require-train-split',action='store_true');p.add_argument('--gain-cap',type=float)
+    a=p.parse_args()
     if a.gain_cap is not None:assert a.gain_cap>0
     source=a.initial_root
     operator=torch.load(a.operator,map_location='cpu',weights_only=True)
@@ -180,7 +181,9 @@ def main():
         row=dict(layer=layer,train_samples=len(train),valid_samples=len(valid),old=assess(old,valid),pair_fisher=assess(new,valid))
         if a.center_output:
             from reader_calibration import risks
-            row['with_mean_residual_head_mse']=sum(risks(new['groups'][0],valid,mean_residual=True))/40
+            scores = risks(new['groups'][0], valid, mean_residual=True)
+            row['with_mean_residual_head_mse'] = sum(scores) / len(scores)
+            (a.output / f'layer_{layer:02d}_head_errors.json').write_text(json.dumps(scores) + '\n')
         folder=a.output/'readers/rank_00';folder.mkdir(parents=True,exist_ok=True)
         target=folder/f'layer_{layer:02d}.pt';torch.save(new,target)
         manifest['layers'][f'0:{layer}']=dict(path=str(target.relative_to(a.output)),sha256=hashlib.sha256(target.read_bytes()).hexdigest(),calibrated=True,widths=[a.width])

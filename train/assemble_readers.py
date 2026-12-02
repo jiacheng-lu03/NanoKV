@@ -1,10 +1,11 @@
-"""Assemble fitted readers with the fixed per-head allocation used in the paper."""
+"""Assemble fitted readers with a specified or published per-head allocation."""
 import argparse
 import copy
 import hashlib
 import json
 from pathlib import Path
 import torch
+
 
 ROOT = Path(__file__).resolve().parents[1]
 HY_TENSORS = ('k_main_read', 'q_main_reduce', 'k_main_anchor_reduce',
@@ -42,9 +43,19 @@ def main():
         help='Root containing layer_XX/dWIDTH.pt uniform-width fitted readers')
     p.add_argument('--operator',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--allocation', type=Path, help='Per-layer head dimensions JSON (default: paper allocation)')
     a=p.parse_args()
     if a.output.exists(): raise FileExistsError(a.output)
-    dims=json.loads((ROOT/f'configs/{a.model}/head_dimensions.json').read_text())
+    dims=json.loads((a.allocation or ROOT/f'configs/{a.model}/head_dimensions.json').read_text())
+    if a.allocation:
+        published = json.loads((ROOT/f'configs/{a.model}/head_dimensions.json').read_text())
+        allowed = {width for row in published.values() for width in row}
+        if dims.keys() != published.keys() or any(
+            len(row) != len(published[layer]) or any(type(w) is not int or w not in allowed for w in row)
+            or (a.model == 'hy' and 128 in row and len(set(row)) > 1)
+            for layer, row in dims.items()
+        ):
+            p.error('Allocation has unsupported layers, head counts, or widths')
     template=json.loads((ROOT/f'configs/{a.model}/fast_manifest.template.json').read_text())
     # Check all sources before creating the output directory.
     for layer,widths in dims.items():
