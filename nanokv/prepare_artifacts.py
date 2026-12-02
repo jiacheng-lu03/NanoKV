@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+from nanokv.artifacts import legacy_release
 from pathlib import Path
 
 def sha256(path):
@@ -24,6 +25,11 @@ def main():
     a=p.parse_args()
     root=Path(__file__).resolve().parents[1]
     data=bind(json.loads((root/'configs'/a.model/'fast_manifest.template.json').read_text()),a.artifacts.resolve())
+    legacy = legacy_release(a.model, a.artifacts)
+    if legacy:
+        data['codec_operator_sha256'] = legacy['codec_sha256']
+        for layer, digest in legacy['readers'].items():
+            data['layers'][layer]['sha256'] = digest
     checks=[(Path(data['operator']),data.get('codec_operator_sha256'))]
     for item in data['layers'].values():
         checks.append((Path(item if isinstance(item,str) else item['path']),None if isinstance(item,str) else item.get('sha256')))

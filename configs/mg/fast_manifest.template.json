@@ -1,7 +1,7 @@
 {
   "format": "codec_native_manifest_v1",
   "model": "matrix-game-3.5",
-  "codec_operator_sha256": "f24431b121d49290218a0144df28bd98fec8f1d84b0e6711e7dcd25d098156b4",
+  "codec_operator_sha256": "33cc4844450bda9bbb7f6d905a1450b8d14c8e52013456995d7a19eb4e525870",
   "policy": {
     "recent_native_frames": 5,
     "anchor_stride": 0,

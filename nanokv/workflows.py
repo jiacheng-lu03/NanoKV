@@ -8,6 +8,7 @@ import re
 import shlex
 import subprocess
 import sys
+from nanokv.artifacts import legacy_release
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {'hy': 'HY-WorldPlay', 'lingbot': 'LingBot-World-2.0', 'mg': 'Matrix-Game-3.5'}
@@ -61,6 +62,14 @@ def resolve(group, model, stage):
 
 def load_profile(path, env):
     data = json.loads(Path(path).read_text())
+    path = Path(path).resolve()
+    if (path.parent.parent == ROOT / 'configs' and path.parent.name in MODELS
+            and path.name in ('fast.json', 'nanokv.json') and env.get('ARTIFACTS')):
+        legacy = legacy_release(path.parent.name, env['ARTIFACTS'])
+        if legacy:
+            for key in ('NANOKV_PORTABLE_CODEC_SHA256', 'HY_CODEC_NATIVE_FORMAL_OPERATOR_SHA256'):
+                if key in data['env']:
+                    data['env'][key] = legacy['codec_sha256']
     def expand(value):
         def replace(match):
             name = match.group(1)
