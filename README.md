@@ -1,6 +1,6 @@
 <h1 align="center">NanoKV: High-Ratio KV Cache Compression for Autoregressive Video Generation</h1>
 
-<h3 align="center">Generation-aware KV compression with a frozen video backbone</h3>
+<h3 align="center">Accepted at ICLR 2027</h3>
 
 <p align="center">
   Jiacheng Lu<sup>1</sup> · Haoyi Zhu<sup>2</sup> · Sipei Yi<sup>1</sup> ·
@@ -40,6 +40,8 @@ The teaser shows example rollouts from the paper. Its PSNR annotations describe
 the displayed examples; dataset-average quality is reported in the results below.
 
 ## 🔥 News
+
+- **2026-12-18:** NanoKV has been accepted at **ICLR 2027**! 🎉
 
 - **2026-11-05:** [NanoKV is available on arXiv](https://arxiv.org/abs/2611.06377).
 
